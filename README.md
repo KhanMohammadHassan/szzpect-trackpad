@@ -1,4 +1,8 @@
-# szzpect trackpad
+<p align="center">
+  <img src="docs/screenshots/app-icon.png" width="128" height="128" alt="szzpect trackpad icon" />
+</p>
+
+<h1 align="center">szzpect trackpad</h1>
 
 > **Hold a key, transform your MacBook trackpad into a tactile control surface — release it, and your trackpad is instantly normal again.**
 

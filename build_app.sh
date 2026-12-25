@@ -17,6 +17,9 @@ mkdir -p "$OUT_APP/Contents/Resources"
 
 cp "$BUILD_DIR/SzzpectTrackpad" "$OUT_APP/Contents/MacOS/SzzpectTrackpad"
 cp "$SCRIPT_DIR/Resources/Info.plist" "$OUT_APP/Contents/Info.plist"
+if [ -f "$SCRIPT_DIR/Resources/AppIcon.icns" ]; then
+    cp "$SCRIPT_DIR/Resources/AppIcon.icns" "$OUT_APP/Contents/Resources/AppIcon.icns"
+fi
 chmod +x "$OUT_APP/Contents/MacOS/SzzpectTrackpad"
 
 echo "Ad-hoc signing for Apple Silicon..."
