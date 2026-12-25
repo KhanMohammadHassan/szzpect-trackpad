@@ -287,7 +287,7 @@ struct OverlayView: View {
                 }
             }
 
-            if state.activeCanvasStroke.isEmpty && state.screenStrokes.isEmpty {
+            if state.activeCanvasStroke.isEmpty && state.screenStrokes.isEmpty && state.toastText == nil {
                 VStack(spacing: 8) {
                     Image(systemName: settings.drawOnScreen ? settings.inkMode.symbolName : "scribble.variable")
                         .font(.system(size: 24, weight: .light))

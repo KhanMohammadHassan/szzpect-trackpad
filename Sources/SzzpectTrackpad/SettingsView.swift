@@ -4,25 +4,59 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var state: TrackpadState
 
+    private let tabs: [(title: String, icon: String)] = [
+        ("General", "gearshape"),
+        ("Draw & Sound", "pencil.and.outline"),
+        ("Haptics", "waveform.path"),
+        ("Buttons", "rectangle.grid.2x2"),
+        ("Shapes", "scribble.variable")
+    ]
+
     var body: some View {
-        TabView {
-            generalTab
-                .tabItem { Label("General", systemImage: "gearshape") }
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(0..<tabs.count, id: \.self) { idx in
+                    let isSelected = state.selectedSettingsTab == idx
+                    Button {
+                        state.selectedSettingsTab = idx
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: tabs[idx].icon)
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(tabs[idx].title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isSelected ? Color.accentColor : Color.clear)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+            )
 
-            canvasAndSoundTab
-                .tabItem { Label("Draw & Sound", systemImage: "pencil.and.outline") }
-
-            hapticsTab
-                .tabItem { Label("Haptics", systemImage: "waveform.path") }
-
-            buttonsTab
-                .tabItem { Label("Top Buttons", systemImage: "rectangle.grid.2x2") }
-
-            shapesTab
-                .tabItem { Label("Shapes", systemImage: "scribble.variable") }
+            Group {
+                switch state.selectedSettingsTab {
+                case 0: generalTab
+                case 1: canvasAndSoundTab
+                case 2: hapticsTab
+                case 3: buttonsTab
+                default: shapesTab
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(16)
-        .frame(width: 520, height: 500)
+        .frame(width: 600, height: 590)
     }
 
     private var generalTab: some View {

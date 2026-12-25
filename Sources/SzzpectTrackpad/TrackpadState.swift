@@ -41,6 +41,7 @@ final class TrackpadState: ObservableObject {
     @Published var lastEventDebug: String = "Waiting for key..."
     @Published var lastTouchDebug: String = "Waiting for touch..."
     @Published var showDiagnostics: Bool = false
+    @Published var selectedSettingsTab: Int = 0
 
     private var lockedTouchID: Int32? = nil
     private var lastTouchReleaseTime: CFTimeInterval = 0

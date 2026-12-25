@@ -19,7 +19,21 @@ Most trackpad utilities permanently alter macOS gestures or ship heavy backgroun
 
 It is inspired strictly by the publicly described concept of hold-to-activate edge control pads (such as edge sliders and tap zones), implemented **100% clean-room** with zero proprietary assets or reverse-engineered code.
 
-Read the full academic/engineering write-up in **[docs/REPORT.md](docs/REPORT.md)** and setup instructions in **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**.
+Read the full academic/engineering write-up in **[docs/REPORT.md](docs/REPORT.md)**, step-by-step visual walkthrough in **[docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)**, and setup instructions in **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**.
+
+---
+
+## Live Demo Showcase
+
+| Default Control Pad (Hold `⌥`) | Shape Action Preview (`○ → Spaces`) |
+| :---: | :---: |
+| ![Default HUD](docs/screenshots/01-hud-default.png) | ![Shape Preview](docs/screenshots/02-hud-shape-circle.png) |
+
+| Full-Screen Live Annotation | Menu Bar Popover |
+| :---: | :---: |
+| ![Live Annotation](docs/screenshots/06-screen-annotation.png) | ![Menu Bar](docs/screenshots/07-menubar-popover.png) |
+
+> See all 9 screenshots and the complete step-by-step walkthrough (Mute state, Shapes Only mode, Mini Toast, General & Shapes Settings) in **[docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)**.
 
 ---
 
