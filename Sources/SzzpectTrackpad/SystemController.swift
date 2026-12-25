@@ -125,22 +125,38 @@ final class SystemController {
         return status == noErr && deviceID != 0 ? deviceID : nil
     }
 
-    // MARK: - Brightness (DisplayServices with media key fallback)
+    // MARK: - Brightness (DisplayServices targeting cursor display, with media key fallback)
+
+    private func cursorDisplayID() -> CGDirectDisplayID {
+        let mouse = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main,
+           let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+            return CGDirectDisplayID(num.uint32Value)
+        }
+        return CGMainDisplayID()
+    }
 
     func getBrightness() -> Float {
-        let displayID = CGMainDisplayID()
+        let target = cursorDisplayID()
         var brightness: Float = 0.75
-        if let getFn = getBrightnessFn, getFn(displayID, &brightness) == 0 {
-            return max(0, min(1, brightness))
+        if let getFn = getBrightnessFn {
+            if getFn(target, &brightness) == 0 {
+                return max(0, min(1, brightness))
+            }
+            if target != CGMainDisplayID() && getFn(CGMainDisplayID(), &brightness) == 0 {
+                return max(0, min(1, brightness))
+            }
         }
         return brightness
     }
 
     func setBrightness(_ value: Float) {
         let clamped = max(0.0, min(1.0, value))
-        let displayID = CGMainDisplayID()
+        let target = cursorDisplayID()
         if let setFn = setBrightnessFn {
-            _ = setFn(displayID, clamped)
+            if setFn(target, clamped) != 0 && target != CGMainDisplayID() {
+                _ = setFn(CGMainDisplayID(), clamped)
+            }
         } else {
             let current = getBrightness()
             if clamped > current + 0.03 {
@@ -153,10 +169,12 @@ final class SystemController {
 
     // MARK: - Actions
 
-    func perform(_ action: TrackpadAction) {
+    /// Returns false if macOS blocked the AppleScript (e.g., Automation permission denied).
+    @discardableResult
+    func perform(_ action: TrackpadAction) -> Bool {
         switch action {
         case .none, .clearDrawing, .undoDrawing, .cycleInkMode, .cycleInkColor, .toggleOnScreenInk:
-            break
+            return true
         case .previousTrack:
             postMediaKey(.previous)
         case .playPause:
@@ -204,20 +222,23 @@ final class SystemController {
         case .undoApp:
             postKeyCombo(keyCode: 6, flags: .maskCommand) // Cmd + Z
         case .toggleDarkMode:
-            toggleSystemDarkMode()
+            return toggleSystemDarkMode()
         case .openDownloads:
             if let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first {
                 NSWorkspace.shared.open(downloads)
             }
         }
+        return true
     }
 
-    private func toggleSystemDarkMode() {
+    private func toggleSystemDarkMode() -> Bool {
         let script = "tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode"
         if let appleScript = NSAppleScript(source: script) {
             var error: NSDictionary?
             appleScript.executeAndReturnError(&error)
+            return error == nil
         }
+        return false
     }
 
     // MARK: - Low-level Event Posting

@@ -28,14 +28,40 @@ final class WritingSoundEngine {
     private var grainPhase: Float = 0
 
     private var silenceTimer: Timer?
+    private var configObserver: NSObjectProtocol?
     private var lastUpdateTime: CFTimeInterval = 0
 
     private init() {
         setupAudioGraph()
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main
+        ) { [weak self] _ in
+            self?.handleAudioConfigChange()
+        }
     }
 
     deinit {
+        if let configObserver {
+            NotificationCenter.default.removeObserver(configObserver)
+        }
         stop()
+    }
+
+    private func handleAudioConfigChange() {
+        silence()
+        let wasRunning = engine.isRunning
+        if let node = sourceNode {
+            engine.detach(node)
+            sourceNode = nil
+        }
+        engine.stop()
+        isRunning = false
+        setupAudioGraph()
+        if wasRunning {
+            ensureStarted()
+        }
     }
 
     private func setupAudioGraph() {

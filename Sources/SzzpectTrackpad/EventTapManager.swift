@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import os.lock
 
 final class EventTapManager {
     private let settings: AppSettings
@@ -11,16 +12,25 @@ final class EventTapManager {
     private var runLoopSource: CFRunLoopSource?
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var unlockWatchdog: Timer?
+
+    // Thread-safe synchronous snapshot read inside CGEventTap callback (eliminates 1-frame async lag)
+    private var syncLock = os_unfair_lock_s()
+    private var isTriggerHeldSync = false
+    private var lockCursorEnabledSync = true
+    private var appEnabledSync = true
+    private var triggerKeySync: TriggerKey = .option
+    private var hasActiveStrokesSync = false
     private var rightOptionHeld = false
     private var rightCommandHeld = false
     private var isCursorCurrentlyLocked = false
-    private var unlockWatchdog: Timer?
 
     var onTriggerChanged: ((Bool) -> Void)?
 
     init(settings: AppSettings, state: TrackpadState) {
         self.settings = settings
         self.state = state
+        syncSettingsSnapshot()
     }
 
     deinit {
@@ -32,8 +42,23 @@ final class EventTapManager {
         return AXIsProcessTrustedWithOptions(options)
     }
 
+    func syncSettingsSnapshot() {
+        os_unfair_lock_lock(&syncLock)
+        lockCursorEnabledSync = settings.lockCursorWhenActive
+        appEnabledSync = settings.isEnabled
+        triggerKeySync = settings.triggerKey
+        os_unfair_lock_unlock(&syncLock)
+    }
+
+    func setHasActiveStrokes(_ hasStrokes: Bool) {
+        os_unfair_lock_lock(&syncLock)
+        hasActiveStrokesSync = hasStrokes
+        os_unfair_lock_unlock(&syncLock)
+    }
+
     func start() {
         stop()
+        syncSettingsSnapshot()
         let trusted = Self.isAccessibilityTrusted(prompt: false)
         state.accessibilityGranted = trusted
 
@@ -53,6 +78,7 @@ final class EventTapManager {
         }
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: false)
+            CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
         if let globalMonitor {
@@ -63,50 +89,101 @@ final class EventTapManager {
             NSEvent.removeMonitor(localMonitor)
             self.localMonitor = nil
         }
+        os_unfair_lock_lock(&syncLock)
+        isTriggerHeldSync = false
         rightOptionHeld = false
         rightCommandHeld = false
+        os_unfair_lock_unlock(&syncLock)
     }
 
     /// True hardware-level cursor lock via CGAssociateMouseAndMouseCursorPosition(0).
     /// Guaranteed safe: unlocked immediately on key release, toggle off, sleep, or app quit.
     func updateCursorLock(shouldLock: Bool) {
-        if shouldLock && !isCursorCurrentlyLocked {
-            CGAssociateMouseAndMouseCursorPosition(0)
+        os_unfair_lock_lock(&syncLock)
+        let alreadyLocked = isCursorCurrentlyLocked
+        if shouldLock && !alreadyLocked {
             isCursorCurrentlyLocked = true
+            os_unfair_lock_unlock(&syncLock)
+            CGAssociateMouseAndMouseCursorPosition(0)
             startUnlockWatchdog()
-        } else if !shouldLock && isCursorCurrentlyLocked {
-            unlockCursor()
+        } else if !shouldLock && alreadyLocked {
+            isCursorCurrentlyLocked = false
+            os_unfair_lock_unlock(&syncLock)
+            stopUnlockWatchdog()
+            CGAssociateMouseAndMouseCursorPosition(1)
+        } else {
+            os_unfair_lock_unlock(&syncLock)
         }
     }
 
     func unlockCursor() {
-        unlockWatchdog?.invalidate()
-        unlockWatchdog = nil
-        CGAssociateMouseAndMouseCursorPosition(1)
+        stopUnlockWatchdog()
+        os_unfair_lock_lock(&syncLock)
         isCursorCurrentlyLocked = false
+        isTriggerHeldSync = false
+        os_unfair_lock_unlock(&syncLock)
+        CGAssociateMouseAndMouseCursorPosition(1)
     }
 
-    /// Safety watchdog: polls physical hardware modifier state while locked so the cursor
-    /// can never get stuck frozen if macOS swallows a key-up event (e.g. during Mission Control / Space switch).
-    private func startUnlockWatchdog() {
-        unlockWatchdog?.invalidate()
+    private func stopUnlockWatchdog() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.isCursorCurrentlyLocked else { return }
+            self?.unlockWatchdog?.invalidate()
+            self?.unlockWatchdog = nil
+        }
+    }
+
+    /// Safety watchdog: polls physical hardware key state via CGEventSource.keyState (exact keyCodes
+    /// for Right Option 61 / Right Command 54) so cursor lock never false-unlocks mid-hold or sticks on Space switch.
+    private func startUnlockWatchdog() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.unlockWatchdog?.invalidate()
             self.unlockWatchdog = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
                 guard let self else { return }
-                let flags = CGEventSource.flagsState(.hidSystemState)
-                let stillHeld = self.settings.isEnabled && self.settings.lockCursorWhenActive && self.settings.triggerKey.isHeld(in: flags)
+                os_unfair_lock_lock(&self.syncLock)
+                let active = self.appEnabledSync && self.lockCursorEnabledSync && self.isCursorCurrentlyLocked
+                let trigger = self.triggerKeySync
+                os_unfair_lock_unlock(&self.syncLock)
+
+                guard active else {
+                    self.stopUnlockWatchdog()
+                    return
+                }
+
+                let stillHeld = self.isTriggerPhysicallyDown(trigger)
                 if !stillHeld {
                     self.unlockCursor()
-                    if self.state.isTriggerHeld {
-                        self.onTriggerChanged?(false)
-                    }
+                    self.onTriggerChanged?(false)
                 }
             }
         }
     }
 
+    private func isTriggerPhysicallyDown(_ trigger: TriggerKey) -> Bool {
+        let flags = CGEventSource.flagsState(.hidSystemState)
+        switch trigger {
+        case .option:
+            return flags.contains(.maskAlternate)
+                || CGEventSource.keyState(.hidSystemState, key: 58)
+                || CGEventSource.keyState(.hidSystemState, key: 61)
+        case .rightOption:
+            return CGEventSource.keyState(.hidSystemState, key: 61)
+                || (flags.contains(.maskAlternate) && (flags.rawValue & 0x00000040 != 0))
+        case .control:
+            return flags.contains(.maskControl)
+                || CGEventSource.keyState(.hidSystemState, key: 59)
+                || CGEventSource.keyState(.hidSystemState, key: 62)
+        case .rightCommand:
+            return CGEventSource.keyState(.hidSystemState, key: 54)
+                || (flags.contains(.maskCommand) && (flags.rawValue & 0x00000010 != 0))
+        case .functionKey:
+            return flags.contains(.maskSecondaryFn)
+                || CGEventSource.keyState(.hidSystemState, key: 63)
+        }
+    }
+
     private func evaluateTrigger(flags: CGEventFlags, keyCode: UInt16) -> Bool {
+        os_unfair_lock_lock(&syncLock)
         if keyCode == 61 {
             rightOptionHeld = flags.contains(.maskAlternate)
         } else if !flags.contains(.maskAlternate) {
@@ -119,20 +196,30 @@ final class EventTapManager {
             rightCommandHeld = false
         }
 
-        guard settings.isEnabled else { return false }
-
-        switch settings.triggerKey {
-        case .option:
-            return flags.contains(.maskAlternate)
-        case .rightOption:
-            return rightOptionHeld || settings.triggerKey.isHeld(in: flags, keyCode: keyCode)
-        case .control:
-            return flags.contains(.maskControl)
-        case .rightCommand:
-            return rightCommandHeld || settings.triggerKey.isHeld(in: flags, keyCode: keyCode)
-        case .functionKey:
-            return flags.contains(.maskSecondaryFn)
+        let enabled = appEnabledSync
+        let trigger = triggerKeySync
+        let rOpt = rightOptionHeld
+        let rCmd = rightCommandHeld
+        let held: Bool
+        if !enabled {
+            held = false
+        } else {
+            switch trigger {
+            case .option:
+                held = flags.contains(.maskAlternate)
+            case .rightOption:
+                held = rOpt || trigger.isHeld(in: flags, keyCode: keyCode)
+            case .control:
+                held = flags.contains(.maskControl)
+            case .rightCommand:
+                held = rCmd || trigger.isHeld(in: flags, keyCode: keyCode)
+            case .functionKey:
+                held = flags.contains(.maskSecondaryFn)
+            }
         }
+        isTriggerHeldSync = held
+        os_unfair_lock_unlock(&syncLock)
+        return held
     }
 
     private func installCGEventTap() {
@@ -182,21 +269,13 @@ final class EventTapManager {
             return Unmanaged.passUnretained(event)
         }
 
-        if type == .keyDown && state.isTriggerHeld {
-            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            if keyCode == 53 && (!state.screenStrokes.isEmpty || !state.activeCanvasStroke.isEmpty) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.state.clearScreenDrawings()
-                }
-                return nil
-            }
-        }
-
         if type == .flagsChanged {
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             let held = evaluateTrigger(flags: event.flags, keyCode: keyCode)
-            // Lock or unlock the hardware cursor immediately in-line for zero-lag response
-            updateCursorLock(shouldLock: held && settings.lockCursorWhenActive)
+            os_unfair_lock_lock(&syncLock)
+            let shouldLock = held && lockCursorEnabledSync && appEnabledSync
+            os_unfair_lock_unlock(&syncLock)
+            updateCursorLock(shouldLock: shouldLock)
             let debug = "tap key=\(keyCode) flags=0x\(String(event.flags.rawValue, radix: 16))"
             DispatchQueue.main.async { [weak self] in
                 self?.state.lastEventDebug = debug
@@ -205,8 +284,25 @@ final class EventTapManager {
             return Unmanaged.passUnretained(event)
         }
 
-        // Suppress all pointer clicks, drags, movement, and scrolls while the trigger key is held
-        if settings.isEnabled && settings.lockCursorWhenActive && state.isTriggerHeld {
+        // Thread-safe synchronous check — zero 1-frame async leak
+        os_unfair_lock_lock(&syncLock)
+        let held = isTriggerHeldSync
+        let enabled = appEnabledSync
+        let lockEnabled = lockCursorEnabledSync
+        let hasStrokes = hasActiveStrokesSync
+        os_unfair_lock_unlock(&syncLock)
+
+        if type == .keyDown && held {
+            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+            if keyCode == 53 && hasStrokes {
+                DispatchQueue.main.async { [weak self] in
+                    self?.state.clearScreenDrawings()
+                }
+                return nil
+            }
+        }
+
+        if enabled && lockEnabled && held {
             return nil
         }
 
@@ -218,7 +314,10 @@ final class EventTapManager {
             guard let self else { return }
             let cgFlags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
             let held = self.evaluateTrigger(flags: cgFlags, keyCode: event.keyCode)
-            self.updateCursorLock(shouldLock: held && self.settings.lockCursorWhenActive)
+            os_unfair_lock_lock(&self.syncLock)
+            let shouldLock = held && self.lockCursorEnabledSync && self.appEnabledSync
+            os_unfair_lock_unlock(&self.syncLock)
+            self.updateCursorLock(shouldLock: shouldLock)
             self.state.lastEventDebug = "global key=\(event.keyCode) flags=0x\(String(cgFlags.rawValue, radix: 16))"
             self.onTriggerChanged?(held)
         }
@@ -226,7 +325,10 @@ final class EventTapManager {
             guard let self else { return event }
             let cgFlags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
             let held = self.evaluateTrigger(flags: cgFlags, keyCode: event.keyCode)
-            self.updateCursorLock(shouldLock: held && self.settings.lockCursorWhenActive)
+            os_unfair_lock_lock(&self.syncLock)
+            let shouldLock = held && self.lockCursorEnabledSync && self.appEnabledSync
+            os_unfair_lock_unlock(&self.syncLock)
+            self.updateCursorLock(shouldLock: shouldLock)
             self.state.lastEventDebug = "local key=\(event.keyCode) flags=0x\(String(cgFlags.rawValue, radix: 16))"
             self.onTriggerChanged?(held)
             return event

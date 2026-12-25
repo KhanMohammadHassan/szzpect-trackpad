@@ -6,7 +6,8 @@ final class OverlayWindow: NSPanel {
 
     init(state: TrackpadState, settings: AppSettings) {
         self.settings = settings
-        let frame = NSRect(x: 0, y: 0, width: 540, height: 340)
+        // Extra 28pt perimeter padding ensures SwiftUI's soft drop shadow never clips at window edges
+        let frame = NSRect(x: 0, y: 0, width: 576, height: 376)
         super.init(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -23,7 +24,7 @@ final class OverlayWindow: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
 
         let rootView = OverlayView(state: state, settings: settings)
-            .padding(10)
+            .padding(28)
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.frame = frame
         contentView = hostingView
@@ -43,11 +44,11 @@ final class OverlayWindow: NSPanel {
         let y: CGFloat
         switch settings.hudPosition {
         case .bottomCenter:
-            y = vf.minY + max(52, vf.height * 0.12)
+            y = vf.minY + max(42, vf.height * 0.10)
         case .center:
             y = vf.midY - frame.height / 2
         case .topCenter:
-            y = vf.maxY - frame.height - max(42, vf.height * 0.08)
+            y = vf.maxY - frame.height - max(32, vf.height * 0.06)
         }
         setFrameOrigin(NSPoint(x: x, y: y))
     }
@@ -57,7 +58,7 @@ final class OverlayWindow: NSPanel {
         alphaValue = 0
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.13
+            ctx.duration = 0.14
             animator().alphaValue = 1
         }
     }
@@ -74,7 +75,7 @@ final class OverlayWindow: NSPanel {
 
 final class MiniToastWindow: NSPanel {
     init(state: TrackpadState) {
-        let frame = NSRect(x: 0, y: 0, width: 260, height: 52)
+        let frame = NSRect(x: 0, y: 0, width: 320, height: 88)
         super.init(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -91,6 +92,7 @@ final class MiniToastWindow: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
 
         let rootView = MiniToastView(state: state)
+            .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         let hostingView = NSHostingView(rootView: rootView)
         hostingView.frame = frame
@@ -104,7 +106,7 @@ final class MiniToastWindow: NSPanel {
             ?? NSScreen.screens.first
         if let screen = target {
             let vf = screen.visibleFrame
-            setFrameOrigin(NSPoint(x: vf.midX - frame.width / 2, y: vf.minY + 68))
+            setFrameOrigin(NSPoint(x: vf.midX - frame.width / 2, y: vf.minY + 56))
         }
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
@@ -115,7 +117,7 @@ final class MiniToastWindow: NSPanel {
 
     func hideToast() {
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.18
+            ctx.duration = 0.16
             animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             self?.orderOut(nil)

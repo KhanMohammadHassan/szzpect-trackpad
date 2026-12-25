@@ -1,43 +1,79 @@
 <p align="center">
-  <img src="docs/screenshots/app-icon.png" width="128" height="128" alt="szzpect trackpad icon" />
+  <img src="docs/screenshots/app-icon.png" width="112" height="112" alt="szzpect trackpad icon" />
 </p>
 
 <h1 align="center">szzpect trackpad</h1>
 
-> **Hold a key, transform your MacBook trackpad into a tactile control surface — release it, and your trackpad is instantly normal again.**
+<p align="center">
+  <strong>Hold Option (⌥) to turn your MacBook Force Touch trackpad into an instant Control Surface &amp; Screen Annotator — release to return to normal.</strong>
+</p>
 
-An open-source, clean-room native macOS utility written from scratch in **Swift** for **Apple Silicon**. Built as a student systems-engineering project exploring raw multitouch input, hardware Force Touch haptics, real-time procedural audio synthesis, event taps, and ultra-low-overhead AppKit/SwiftUI UI design.
+<p align="center">
+  <a href="https://github.com/KhanMohammadHassan/szzpect-trackpad/releases/latest">
+    <img src="https://img.shields.io/badge/Download_DMG-v0.6.0-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download DMG" />
+  </a>
+  &nbsp;
+  <img src="https://img.shields.io/badge/macOS-14%2B_(Apple_Silicon_arm64)-black?style=for-the-badge" alt="macOS 14+ Apple Silicon" />
+  &nbsp;
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
+</p>
 
-[![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20Silicon)-black?logo=apple)](https://www.apple.com/macos/)
-[![Swift](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white)](https://swift.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Author](https://img.shields.io/badge/author-KhanMohammadHassan-181717?logo=github)](https://github.com/KhanMohammadHassan)
+<p align="center">
+  <img src="docs/demo/szzpect-demo.gif" width="760" alt="szzpect trackpad 18-second demo" />
+</p>
+<p align="center">
+  <sub>18-second sequence rendered directly from the app's real SwiftUI HUD views · <a href="docs/demo/szzpect-demo-1080p.mp4">Watch 1080p MP4</a></sub>
+</p>
+
+- **Zero-interference transient mode:** Hardware cursor locks while you hold `⌥`; releasing instantly restores normal trackpad behavior.
+- **Tactile & eyes-free:** Real Taptic Engine Force Touch feedback (`MTActuator*`), stereo procedural writing sound, and `0.0%` idle CPU.
+- **100% free, open-source, zero dependencies:** Native Swift/AppKit/SwiftUI (`macOS 14+`, Apple Silicon `arm64`, MIT License).
 
 ---
 
-## Aim & Motivation
+## Installation & Security (Unsigned Open-Source Build)
 
-Most trackpad utilities permanently alter macOS gestures or ship heavy background daemons. **szzpect trackpad** was built to answer one focused systems-programming question:
+Because **szzpect trackpad** is a free student open-source project without a \$99/yr Apple Developer ID certificate yet, macOS Gatekeeper warns on first launch of downloaded binaries. **You are encouraged to inspect or compile the Swift source yourself** before running.
 
-> *How can a lightweight, dependency-free native macOS menu bar app temporarily repurpose a Force Touch trackpad into a precision hardware control pad — with real Taptic Engine feedback, procedural writing sound, and `0.0%` idle CPU?*
+### Option 1 — Drag-and-Drop DMG (Fastest)
+1. Download **`szzpect-trackpad.dmg`** from the **[Latest Release](https://github.com/KhanMohammadHassan/szzpect-trackpad/releases/latest)**.
+2. Drag **`szzpect trackpad`** into **`Applications`**.
+3. Open it via **Right-click → Open → Open**, or clear the Gatekeeper quarantine flag in Terminal:
+   ```bash
+   xattr -cr "/Applications/szzpect trackpad.app" && open "/Applications/szzpect trackpad.app"
+   ```
+4. Follow the automatic **Welcome & Accessibility Setup** window (no restart required).
 
-It is inspired strictly by the publicly described concept of hold-to-activate edge control pads (such as edge sliders and tap zones), implemented **100% clean-room** with zero proprietary assets or reverse-engineered code.
+### Option 2 — One-Line Terminal Installer
+```bash
+curl -fsSL https://raw.githubusercontent.com/KhanMohammadHassan/szzpect-trackpad/main/install.sh | bash
+```
 
-Read the full academic/engineering write-up in **[docs/REPORT.md](docs/REPORT.md)**, step-by-step visual walkthrough in **[docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)**, and setup instructions in **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**.
+### Option 3 — Build from Source (Command Line Tools Only)
+```bash
+git clone https://github.com/KhanMohammadHassan/szzpect-trackpad.git
+cd szzpect-trackpad && chmod +x build_app.sh && ./build_app.sh
+```
+
+> **Supported systems:** macOS 14 Sonoma or later · Apple Silicon (`arm64`) · Built-in Force Touch trackpad or Magic Trackpad.
 
 ---
 
-## Live Demo Showcase
+## Screenshots
 
-| Default Control Pad (Hold `⌥`) | Shape Action Preview (`○ → Spaces`) |
+| Control Surface HUD (Hold `⌥`) | Shape Preview (`○ → Spaces`) |
 | :---: | :---: |
 | ![Default HUD](docs/screenshots/01-hud-default.png) | ![Shape Preview](docs/screenshots/02-hud-shape-circle.png) |
 
-| Full-Screen Live Annotation | Menu Bar Popover |
+| Full-Screen Live Annotation | Minimal Menu Bar Popover |
 | :---: | :---: |
 | ![Live Annotation](docs/screenshots/06-screen-annotation.png) | ![Menu Bar](docs/screenshots/07-menubar-popover.png) |
 
-> See all 9 screenshots and the complete step-by-step walkthrough (Mute state, Shapes Only mode, Mini Toast, General & Shapes Settings) in **[docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)**.
+| Onboarding & Permission Setup | Settings Window (`General`) |
+| :---: | :---: |
+| ![Onboarding](docs/screenshots/10-onboarding.png) | ![Settings](docs/screenshots/08-settings-window.png) |
+
+> See the complete walkthrough in **[docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)**, engineering report in **[docs/REPORT.md](docs/REPORT.md)**, and troubleshooting guide in **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**.
 
 ---
 

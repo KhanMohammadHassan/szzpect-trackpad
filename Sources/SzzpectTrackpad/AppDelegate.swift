@@ -26,17 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSystemWake()
         startTrustPolling()
 
-        // Automatically welcome beginners & request required Accessibility permission on launch if missing
+        // Welcome beginners cleanly without stacking a competing system alert on top of OnboardingView;
+        // the native Accessibility prompt fires when the user clicks "Grant Accessibility Permission".
         let trusted = EventTapManager.isAccessibilityTrusted(prompt: false)
         state.accessibilityGranted = trusted
         if !trusted || !settings.hasCompletedOnboarding {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                guard let self else { return }
-                if !trusted {
-                    // Trigger macOS native permission dialog automatically once
-                    _ = EventTapManager.isAccessibilityTrusted(prompt: true)
-                }
-                self.openOnboardingWindow()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.openOnboardingWindow()
             }
         }
     }
@@ -81,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 298, height: 540)
+        popover.contentSize = NSSize(width: 280, height: 260)
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: menuView)
     }
@@ -136,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         .removeDuplicates()
         .receive(on: RunLoop.main)
         .sink { [weak self] shouldShow in
+            self?.eventTap.setHasActiveStrokes(shouldShow)
             if shouldShow {
                 self?.annotationWindow.show()
             } else {
@@ -145,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         .store(in: &cancellables)
 
         settings.$showOverlayOnTrigger
+            .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.state.syncOverlayVisibilityWithSetting()
@@ -152,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         settings.$persistMarks
+            .dropFirst()
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -160,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         settings.$drawOnScreen
+            .dropFirst()
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -168,10 +168,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         Publishers.CombineLatest3(
+            settings.$isEnabled,
+            settings.$lockCursorWhenActive,
+            settings.$triggerKey
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _, _, _ in
+            self?.eventTap.syncSettingsSnapshot()
+        }
+        .store(in: &cancellables)
+
+        Publishers.CombineLatest3(
             state.$isTriggerHeld,
             settings.$lockCursorWhenActive,
             settings.$isEnabled
         )
+        .dropFirst()
         .receive(on: RunLoop.main)
         .sink { [weak self] held, lockEnabled, appEnabled in
             self?.eventTap.updateCursorLock(shouldLock: held && lockEnabled && appEnabled)
@@ -255,7 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
+                contentRect: NSRect(x: 0, y: 0, width: 460, height: 492),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -275,7 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let view = SettingsView(settings: settings, state: state)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 600, height: 590),
+                contentRect: NSRect(x: 0, y: 0, width: 620, height: 620),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false

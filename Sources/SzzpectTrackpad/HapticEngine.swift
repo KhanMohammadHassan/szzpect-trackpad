@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os.lock
 
 enum HapticPattern {
     case activation
@@ -30,6 +31,7 @@ final class HapticEngine {
     private var actuateFn: MTActuatorActuateFn?
     private var isOpenFn: MTActuatorIsOpenFn?
 
+    private var actuatorLock = os_unfair_lock_s()
     private var actuators: [UnsafeMutableRawPointer] = []
     private var currentDeviceIDs: Set<UInt64> = []
     private(set) var isHardwareActuatorReady = false
@@ -92,24 +94,38 @@ final class HapticEngine {
         closeAll()
         currentDeviceIDs = discoveredIDs
 
+        // MTActuatorCreateFromDeviceID returns a +1 retained CFTypeRef (TypeID: MTActuator, verified via CFGetRetainCount).
+        // Store the owned reference once and release it strictly once inside closeAll() under actuatorLock
+        // so background haptic dispatches never race closeAll().
+        var opened: [UnsafeMutableRawPointer] = []
         for id in discoveredIDs {
             guard let act = create(id) else { continue }
             let result = open(act)
             if result == 0 || (isOpenFn?(act) == true) {
-                actuators.append(act)
+                opened.append(act)
+            } else {
+                Unmanaged<AnyObject>.fromOpaque(act).release()
             }
         }
-        isHardwareActuatorReady = !actuators.isEmpty
+        os_unfair_lock_lock(&actuatorLock)
+        actuators = opened
+        isHardwareActuatorReady = !opened.isEmpty
+        os_unfair_lock_unlock(&actuatorLock)
     }
 
     func closeAll() {
-        for act in actuators {
-            _ = closeFn?(act)
-            Unmanaged<AnyObject>.fromOpaque(act).release()
-        }
+        os_unfair_lock_lock(&actuatorLock)
+        let toClose = actuators
         actuators.removeAll()
         currentDeviceIDs.removeAll()
         isHardwareActuatorReady = false
+        os_unfair_lock_unlock(&actuatorLock)
+        for act in toClose {
+            if isOpenFn?(act) == true {
+                _ = closeFn?(act)
+            }
+            Unmanaged<AnyObject>.fromOpaque(act).release()
+        }
     }
 
     func play(_ pattern: HapticPattern, settings: AppSettings, force: Bool = false) {
@@ -199,9 +215,11 @@ final class HapticEngine {
     }
 
     private func fireRaw(id: Int32, fallback: NSHapticFeedbackManager.FeedbackPattern) {
-        if let actuate = actuateFn, !actuators.isEmpty {
+        if let actuate = actuateFn {
+            os_unfair_lock_lock(&actuatorLock)
+            let snapshot = actuators
             var fired = false
-            for act in actuators {
+            for act in snapshot {
                 if let isOpen = isOpenFn, !isOpen(act) {
                     _ = openFn?(act)
                 }
@@ -209,6 +227,7 @@ final class HapticEngine {
                     fired = true
                 }
             }
+            os_unfair_lock_unlock(&actuatorLock)
             if fired { return }
         }
 

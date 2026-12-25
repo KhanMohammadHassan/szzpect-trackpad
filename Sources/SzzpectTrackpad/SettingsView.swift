@@ -13,8 +13,8 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 6) {
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
                 ForEach(0..<tabs.count, id: \.self) { idx in
                     let isSelected = state.selectedSettingsTab == idx
                     Button {
@@ -22,26 +22,26 @@ struct SettingsView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: tabs[idx].icon)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11, weight: .medium))
                             Text(tabs[idx].title)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 12, weight: .medium))
                                 .lineLimit(1)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(isSelected ? Color.accentColor : Color.clear)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(isSelected ? Color.primary.opacity(0.11) : Color.clear)
                         )
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(4)
+            .padding(3)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
             )
 
             Group {
@@ -56,7 +56,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(16)
-        .frame(width: 600, height: 590)
+        .frame(width: 620, height: 620)
     }
 
     private var generalTab: some View {
@@ -94,7 +94,8 @@ struct SettingsView: View {
                     Text("Overlay opacity")
                     Slider(value: $settings.overlayOpacity, in: 0.4...1.0)
                     Text("\(Int(round(settings.overlayOpacity * 100)))%")
-                        .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
             }
@@ -109,7 +110,8 @@ struct SettingsView: View {
                     Text("Edge zone width")
                     Slider(value: $settings.edgeWidth, in: 0.10...0.22)
                     Text("\(Int(round(settings.edgeWidth * 100)))%")
-                        .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
                 if settings.sliderMode == .relative {
@@ -117,9 +119,33 @@ struct SettingsView: View {
                         Text("Relative sensitivity")
                         Slider(value: $settings.sliderSensitivity, in: 0.6...2.4)
                         Text(String(format: "%.1fx", settings.sliderSensitivity))
-                            .font(.system(.body, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .trailing)
                     }
+                }
+            }
+
+            Section("System Status & Diagnostics") {
+                LabeledContent("Multitouch") {
+                    Text(state.multitouchAvailable ? "Connected" : "Unavailable")
+                        .foregroundStyle(state.multitouchAvailable ? Color.green : Color.orange)
+                }
+                LabeledContent("Accessibility") {
+                    Text(state.accessibilityGranted ? "Granted" : "Required for cursor lock")
+                        .foregroundStyle(state.accessibilityGranted ? Color.green : Color.orange)
+                }
+                LabeledContent("Haptic Actuator") {
+                    Text(state.actuatorReady ? "Hardware Taptic Engine" : "System Fallback")
+                        .foregroundStyle(.secondary)
+                }
+                DisclosureGroup("Live Input Readout", isExpanded: $state.showDiagnostics) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Key: \(state.lastEventDebug)")
+                        Text("Touch (\(state.activeTouchCount)): \(state.lastTouchDebug)")
+                    }
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -136,7 +162,8 @@ struct SettingsView: View {
                         Text("Fade out time")
                         Slider(value: $settings.strokeFadeDuration, in: 0.20...2.0)
                         Text(String(format: "%.2fs", settings.strokeFadeDuration))
-                            .font(.system(.body, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
                             .frame(width: 52, alignment: .trailing)
                     }
                 }
@@ -160,7 +187,7 @@ struct SettingsView: View {
                                 .overlay(
                                     Circle()
                                         .strokeBorder(
-                                            settings.inkColor == c ? Color.primary : Color.gray.opacity(0.4),
+                                            settings.inkColor == c ? Color.primary : Color.secondary.opacity(0.35),
                                             lineWidth: settings.inkColor == c ? 2.5 : 1
                                         )
                                 )
@@ -185,7 +212,8 @@ struct SettingsView: View {
                     Text("Sound volume")
                     Slider(value: $settings.writingSoundVolume, in: 0.0...1.0)
                     Text("\(Int(round(settings.writingSoundVolume * 100)))%")
-                        .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
                 .disabled(settings.writingSoundStyle == .off)

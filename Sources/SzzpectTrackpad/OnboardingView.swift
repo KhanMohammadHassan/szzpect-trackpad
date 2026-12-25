@@ -25,7 +25,8 @@ struct OnboardingView: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 370)
             }
             .padding(.top, 8)
 
@@ -122,13 +123,14 @@ struct OnboardingView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("v0.5.2")
-                    .font(.system(size: 10, design: .monospaced))
+                Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0")")
+                    .font(.system(size: 11, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
         }
         .padding(22)
-        .frame(width: 460, height: 470)
+        .frame(width: 460, height: 492)
     }
 
     private func checkRow(title: String, detail: String, ok: Bool, highlight: Bool = false) -> some View {

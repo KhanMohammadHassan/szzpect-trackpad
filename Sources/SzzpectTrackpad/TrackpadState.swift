@@ -71,10 +71,6 @@ final class TrackpadState: ObservableObject {
         self.settings = settings
     }
 
-    var shouldShowAnnotationWindow: Bool {
-        settings.drawOnScreen && (isDrawingOnScreen || !activeCanvasStroke.isEmpty || !screenStrokes.isEmpty)
-    }
-
     func refreshSystemReadings() {
         brightness = system.getBrightness()
         volume = system.getVolume()
@@ -498,11 +494,15 @@ final class TrackpadState: ObservableObject {
             handleDrawOnScreenChanged()
             showToast("\(badgePrefix)Screen Writing: \(settings.drawOnScreen ? "ON" : "OFF")", symbol: "scribble.variable")
         default:
-            system.perform(action)
+            let ok = system.perform(action)
             if action == .toggleMute {
                 isMuted = system.isMuted()
             }
-            showToast("\(badgePrefix)\(action.fullName)", symbol: action.symbolName)
+            if !ok && action == .toggleDarkMode {
+                showToast("Enable Automation in System Settings", symbol: "exclamationmark.triangle.fill")
+            } else {
+                showToast("\(badgePrefix)\(action.fullName)", symbol: action.symbolName)
+            }
         }
     }
 
