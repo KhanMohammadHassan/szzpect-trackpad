@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var annotationWindow = ScreenAnnotationWindow(state: state, settings: settings)
 
     private var settingsWindow: NSWindow?
+    private var onboardingWindow: NSWindow?
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var cancellables = Set<AnyCancellable>()
@@ -24,6 +25,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupPipelines()
         observeSystemWake()
         startTrustPolling()
+
+        // Automatically welcome beginners & request required Accessibility permission on launch if missing
+        let trusted = EventTapManager.isAccessibilityTrusted(prompt: false)
+        state.accessibilityGranted = trusted
+        if !trusted || !settings.hasCompletedOnboarding {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self else { return }
+                if !trusted {
+                    // Trigger macOS native permission dialog automatically once
+                    _ = EventTapManager.isAccessibilityTrusted(prompt: true)
+                }
+                self.openOnboardingWindow()
+            }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -214,6 +229,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    private func openOnboardingWindow() {
+        if onboardingWindow == nil {
+            let view = OnboardingView(
+                state: state,
+                settings: settings,
+                onGrantAccessibility: { [weak self] in
+                    self?.requestAccessibilityPermission()
+                },
+                onRevealInFinder: {
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                },
+                onFinish: { [weak self] in
+                    guard let self else { return }
+                    self.settings.hasCompletedOnboarding = true
+                    self.onboardingWindow?.close()
+                    if self.state.accessibilityGranted {
+                        self.state.setPreviewMode(true)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                            self?.state.setPreviewMode(false)
+                        }
+                    }
+                }
+            )
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "szzpect trackpad Setup"
+            window.center()
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: view)
+            onboardingWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        onboardingWindow?.makeKeyAndOrderFront(nil)
     }
 
     private func openSettingsWindow() {

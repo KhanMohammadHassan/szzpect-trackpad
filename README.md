@@ -115,13 +115,28 @@ flowchart LR
 
 ---
 
-## Quick Start
+## Easy Installation (Beginners — No Coding Needed)
 
-### Prerequisites
+### Option A — Drag-and-Drop Installer (Recommended)
+1. Download **`szzpect-trackpad.dmg`** from the **[Latest Release](https://github.com/KhanMohammadHassan/szzpect-trackpad/releases/latest)**.
+2. Open the DMG and drag **`szzpect trackpad`** into **`Applications`**.
+3. Open **`szzpect trackpad`** from Applications (if macOS shows an *"unverified developer"* warning because it's an unsigned open-source app, **right-click → Open → Open**, or run Option B).
+4. On first launch, the **Setup Window automatically pops up**, explains why Accessibility is needed, and guides you through enabling it in 1 click!
+
+### Option B — One-Line Terminal Installer
+Paste this single command into **Terminal** (downloads the pre-built release — falls back to building from source automatically if needed):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KhanMohammadHassan/szzpect-trackpad/main/install.sh | bash
+```
+
+### Option C — Build from Source
+
+#### Prerequisites
 - macOS 14 Sonoma or later (tested on Apple Silicon `arm64`, macOS 27.2.1)
 - Xcode Command Line Tools (`xcode-select --install`)
 
-### Build, Package & Run
+#### Build, Package & Run
 
 ```bash
 git clone https://github.com/KhanMohammadHassan/szzpect-trackpad.git
@@ -132,10 +147,11 @@ cp -R "dist/szzpect trackpad.app" "/Applications/szzpect trackpad.app"
 open "/Applications/szzpect trackpad.app"
 ```
 
-### Grant Accessibility Permission (Required Once)
-1. Open **System Settings → Privacy & Security → Accessibility**.
-2. Drag `/Applications/szzpect trackpad.app` into the list and toggle it **On**.
-3. The menu bar popover switches **Accessibility** to green (**Granted**) within 2 seconds.
+### First-Launch Automatic Permission Setup
+The app **automatically opens its Welcome & Setup window** whenever Accessibility permission isn't granted yet and prompts macOS directly:
+1. Click **Grant Accessibility Permission** (opens **System Settings → Privacy & Security → Accessibility**).
+2. Flip **szzpect trackpad** **On** (drag it in from Finder via **Show in Finder** if needed).
+3. The setup checklist turns green automatically within 2 seconds — zero restart required!
 
 > For detailed troubleshooting (including why ad-hoc rebuilds reset TCC entries), see [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
 

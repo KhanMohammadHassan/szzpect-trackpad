@@ -371,6 +371,7 @@ final class AppSettings: ObservableObject {
         static let hapticsOnWriting = "szzpect.hapticsOnWriting"
         static let topButtonPrefix = "szzpect.topButton."
         static let shapeActionPrefix = "szzpect.shapeAction."
+        static let hasCompletedOnboarding = "szzpect.hasCompletedOnboarding"
     }
 
     // Core
@@ -435,6 +436,9 @@ final class AppSettings: ObservableObject {
     }
     @Published var enableShapeActions: Bool {
         didSet { UserDefaults.standard.set(enableShapeActions, forKey: Keys.enableShapeActions) }
+    }
+    @Published var hasCompletedOnboarding: Bool {
+        didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
     }
 
     // Haptics
@@ -506,6 +510,7 @@ final class AppSettings: ObservableObject {
         let savedFade = d.object(forKey: Keys.strokeFadeDuration) == nil ? 0.45 : d.double(forKey: Keys.strokeFadeDuration)
         strokeFadeDuration = max(0.20, min(2.0, savedFade))
         enableShapeActions = d.object(forKey: Keys.enableShapeActions) == nil ? true : d.bool(forKey: Keys.enableShapeActions)
+        hasCompletedOnboarding = d.bool(forKey: Keys.hasCompletedOnboarding)
 
         hapticStrength = d.string(forKey: Keys.hapticStrength).flatMap(HapticStrength.init(rawValue:)) ?? .crisp
         hapticsOnActivation = d.object(forKey: Keys.hapticsOnActivation) == nil ? true : d.bool(forKey: Keys.hapticsOnActivation)
